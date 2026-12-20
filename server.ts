@@ -4,6 +4,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import generateHandler from './api/generate.js';
+import mcpHandler from './api/mcp.js';
+import v1GenerateHandler from './api/v1/generate.js';
+import v1SpecHandler from './api/v1/spec.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,6 +24,46 @@ async function startServer() {
       if (!res.headersSent) {
         res.status(500).json({
           error: error instanceof Error ? error.message : 'Internal server error.',
+        });
+      }
+    }
+  });
+
+  app.all('/api/mcp', async (req, res) => {
+    try {
+      await mcpHandler(req, res);
+    } catch {
+      if (!res.headersSent) {
+        res.status(500).json({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32603, message: 'Internal server error.' },
+        });
+      }
+    }
+  });
+
+  app.all('/api/v1/spec', async (req, res) => {
+    try {
+      await v1SpecHandler(req, res);
+    } catch {
+      if (!res.headersSent) {
+        res.status(500).json({
+          ok: false,
+          error: { code: 'INTERNAL_ERROR', message: 'Internal server error.' },
+        });
+      }
+    }
+  });
+
+  app.all('/api/v1/generate', async (req, res) => {
+    try {
+      await v1GenerateHandler(req, res);
+    } catch {
+      if (!res.headersSent) {
+        res.status(500).json({
+          ok: false,
+          error: { code: 'INTERNAL_ERROR', message: 'Internal server error.' },
         });
       }
     }

@@ -1,3 +1,4 @@
+import { ConnectSection } from './components/ConnectSection';
 import { PortalFooter } from './components/PortalFooter';
 import { PortalHeader } from './components/PortalHeader';
 import { ProductPhotoTool } from './components/ProductPhotoTool';
@@ -12,6 +13,7 @@ export default function App() {
         <SeoContentSections />
       </main>
       <PortalFooter />
+      <ConnectSection />
     </div>
   );
 }

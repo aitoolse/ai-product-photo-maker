@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -24,6 +24,25 @@ import {
 } from '../utils/imageProcessor';
 import { BeforeAfterCompare } from './BeforeAfterCompare';
 
+const SCENE_QUERY_MAP: Record<string, PresetId> = {
+  studio: 'studio',
+  lifestyle: 'lifestyle',
+  marble: 'marble',
+  nature: 'nature',
+};
+
+const ASPECT_QUERY_MAP: Record<string, AspectRatioId> = {
+  '1:1': '1:1',
+  'square 1:1': '1:1',
+  square: '1:1',
+  '4:5': '4:5',
+  'portrait 4:5': '4:5',
+  portrait: '4:5',
+  '16:9': '16:9',
+  'landscape 16:9': '16:9',
+  landscape: '16:9',
+};
+
 export function ProductPhotoTool() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -38,6 +57,29 @@ export function ProductPhotoTool() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [result, setResult] = useState<GeneratedResult | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sceneParam = params.get('scene')?.trim().toLowerCase();
+    if (sceneParam && SCENE_QUERY_MAP[sceneParam]) {
+      setPreset(SCENE_QUERY_MAP[sceneParam]);
+    }
+
+    const aspectParam = params.get('aspect')?.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (aspectParam && ASPECT_QUERY_MAP[aspectParam]) {
+      setAspectRatio(ASPECT_QUERY_MAP[aspectParam]);
+    }
+
+    const productParam = params.get('product');
+    if (productParam) {
+      setProductName(productParam.trim().slice(0, 80));
+    }
+
+    const detailsParam = params.get('details');
+    if (detailsParam) {
+      setDetails(detailsParam.trim().slice(0, 240));
+    }
+  }, []);
 
   const activePresetMeta = SCENE_PRESETS.find((p) => p.id === preset) ?? SCENE_PRESETS[0];
   const activeRatioMeta = ASPECT_RATIOS.find((r) => r.id === aspectRatio) ?? ASPECT_RATIOS[0];

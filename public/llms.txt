@@ -1,0 +1,34 @@
+# AI Product Photo Maker | AiToolsE
+
+Live URL: https://productphoto.aitoolse.com
+
+AI Product Photo Maker turns an uploaded product photo into clean studio, lifestyle, marble, or outdoor natural product photography while preserving exact shape, labels, and true natural colour.
+
+## Current Status
+- Spec creation (`create_product_photo_spec` and `POST /api/v1/spec`) **works now without any API keys**.
+- Deep-link prefill (`/?scene=...&aspect=...&product=...&details=...`) **works now** (prefills scene, aspect ratio, product name, and extra details only; never auto-generates; image upload is still required in the UI).
+- Image generation (`generate_product_photo`, `POST /api/v1/generate`, and `POST /api/generate`) is **not configured yet until upstream generation API keys are added**. Until keys exist, it returns an honest `503 GENERATION_NOT_CONFIGURED` response (or MCP `isError: true`) with no fake or placeholder image.
+
+## Endpoints
+- MCP (stateless JSON-RPC 2.0): https://productphoto.aitoolse.com/api/mcp
+- REST Spec (works now): https://productphoto.aitoolse.com/api/v1/spec
+- REST Generate (pending keys): https://productphoto.aitoolse.com/api/v1/generate
+
+## Discovery Files
+- OpenAPI 3.1: https://productphoto.aitoolse.com/openapi.json
+- MCP Manifest: https://productphoto.aitoolse.com/mcp.json
+- Agent Guide: https://productphoto.aitoolse.com/llms.txt
+
+## MCP Tools
+1. `create_product_photo_spec` (deterministic, works now)
+   - Inputs: `productName` (optional, max 200), `scene` (`Studio` | `Lifestyle` | `Marble` | `Nature`, default `Studio`), `aspectRatio` (`1:1` | `4:5` | `16:9`, default `1:1`), `extraSceneDetails` (optional, max 500), `hasProductImage` (optional boolean).
+   - Output: `structuredContent` containing `generationPrompt`, target `width`/`height` (`1024x1024`, `1024x1280`, `1280x720`), `inputRequirements`, `generationConfigured`, `deepLinkUrl`, and `note: "Spec only — no image generated."`.
+2. `generate_product_photo` (wired, pending keys)
+   - Inputs: required `image: { mimeType: "image/jpeg" | "image/png" | "image/webp", dataBase64 }`, plus the optional spec fields above.
+   - Output when unconfigured: `isError: true` with `code: "GENERATION_NOT_CONFIGURED"`, honest message, `spec`, and `deepLinkUrl`.
+
+## Safety & Limits
+- Request body cap: 6 MB (returns HTTP 413 when exceeded).
+- Decoded base64 image cap: 4.5 MB (JPG, PNG, WebP magic-byte validated).
+- Rate limits: 30 spec requests / 10 min / IP; 5 generation requests / 10 min / IP shared across MCP and REST (HTTP 429 with `Retry-After`).
+- Deep links never contain image data.

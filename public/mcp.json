@@ -1,0 +1,93 @@
+{
+  "name": "ai-product-photo-maker",
+  "title": "AI Product Photo Maker | AiToolsE",
+  "version": "1.0.0",
+  "transport": "streamable-http-stateless",
+  "endpoint": "https://productphoto.aitoolse.com/api/mcp",
+  "generationStatus": "not_configured_pending_keys",
+  "note": "create_product_photo_spec works deterministically now without API keys. generate_product_photo is wired to the backend core and returns GENERATION_NOT_CONFIGURED (503 / isError) until upstream API keys are configured.",
+  "discovery": {
+    "openapi": "https://productphoto.aitoolse.com/openapi.json",
+    "llms": "https://productphoto.aitoolse.com/llms.txt"
+  },
+  "restEndpoints": {
+    "spec": "https://productphoto.aitoolse.com/api/v1/spec",
+    "generate": "https://productphoto.aitoolse.com/api/v1/generate"
+  },
+  "tools": [
+    {
+      "name": "create_product_photo_spec",
+      "description": "Deterministic tool (works now without API keys). Builds the product photography prompt, target output dimensions, upload requirements, generationConfigured status, and prefilled studio deep-link URL.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "productName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "scene": {
+            "type": "string",
+            "enum": ["Studio", "Lifestyle", "Marble", "Nature"],
+            "default": "Studio"
+          },
+          "aspectRatio": {
+            "type": "string",
+            "enum": ["1:1", "4:5", "16:9"],
+            "default": "1:1"
+          },
+          "extraSceneDetails": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "hasProductImage": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "generate_product_photo",
+      "description": "Wired to the product photo generation backend. Currently returns an honest GENERATION_NOT_CONFIGURED error (isError: true / HTTP 503) until upstream API keys are configured.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["image"],
+        "properties": {
+          "image": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["mimeType", "dataBase64"],
+            "properties": {
+              "mimeType": {
+                "type": "string",
+                "enum": ["image/jpeg", "image/png", "image/webp"]
+              },
+              "dataBase64": {
+                "type": "string"
+              }
+            }
+          },
+          "productName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "scene": {
+            "type": "string",
+            "enum": ["Studio", "Lifestyle", "Marble", "Nature"],
+            "default": "Studio"
+          },
+          "aspectRatio": {
+            "type": "string",
+            "enum": ["1:1", "4:5", "16:9"],
+            "default": "1:1"
+          },
+          "extraSceneDetails": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      }
+    }
+  ]
+}

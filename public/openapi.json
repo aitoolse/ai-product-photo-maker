@@ -1,0 +1,327 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AI Product Photo Maker API & MCP | AiToolsE",
+    "version": "1.0.0",
+    "description": "Public MCP and REST interface for AI Product Photo Maker. IMPORTANT: Spec creation (`create_product_photo_spec` and `POST /api/v1/spec`) works deterministically right now without API keys. Image generation (`generate_product_photo` and `POST /api/v1/generate`) is wired to the backend core, but is NOT configured yet until upstream API keys are added (returns HTTP 503 / GENERATION_NOT_CONFIGURED until then)."
+  },
+  "servers": [
+    {
+      "url": "https://productphoto.aitoolse.com",
+      "description": "Production"
+    }
+  ],
+  "paths": {
+    "/api/mcp": {
+      "post": {
+        "operationId": "mcpJsonRpc",
+        "summary": "Stateless MCP JSON-RPC 2.0 endpoint",
+        "description": "Supports server/discover, initialize, ping, tools/list, tools/call (`create_product_photo_spec` works now; `generate_product_photo` returns honest GENERATION_NOT_CONFIGURED until keys are added), and notifications/initialized (202 empty).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["jsonrpc", "method"],
+                "properties": {
+                  "jsonrpc": { "type": "string", "const": "2.0" },
+                  "id": { "type": ["string", "number", "null"] },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "server/discover",
+                      "initialize",
+                      "ping",
+                      "tools/list",
+                      "tools/call",
+                      "notifications/initialized"
+                    ]
+                  },
+                  "params": { "type": "object" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC 2.0 result or error object."
+          },
+          "202": {
+            "description": "Accepted notification with empty body."
+          },
+          "400": {
+            "description": "Parse error (-32700) or invalid request (-32600)."
+          },
+          "413": {
+            "description": "Request body exceeds 6 MB limit."
+          },
+          "429": {
+            "description": "Rate limit exceeded (includes Retry-After header)."
+          }
+        }
+      }
+    },
+    "/api/v1/spec": {
+      "post": {
+        "operationId": "createProductPhotoSpec",
+        "summary": "Create deterministic product photo specification (works now)",
+        "description": "Builds the exact product photography prompt (including true-colour and label-fidelity instructions), target output dimensions, upload requirements, generation configuration status, and prefilled studio deep-link URL without requiring API keys. Rate limited to 30 requests per 10 minutes per IP.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SpecRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Product photo specification created.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpecResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 6 MB limit.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (30/10min/IP; includes Retry-After).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/generate": {
+      "post": {
+        "operationId": "generateProductPhoto",
+        "summary": "Generate product photo (not configured until keys are added)",
+        "description": "Wired to the shared generation core. Requires a base64 product image (JPG, PNG, or WebP, max 4.5 MB decoded). Currently returns HTTP 503 with code GENERATION_NOT_CONFIGURED until upstream generation API keys are added. Shared rate limit: 5 requests per 10 minutes per IP across MCP and REST.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GenerateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Generated product photo (only when upstream credentials are configured).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GenerateSuccessResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid image, MIME type, base64 payload, or scene parameters.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 6 MB limit.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (5/10min/IP shared MCP+REST; includes Retry-After).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "503": {
+            "description": "Generation is not configured yet (keys pending).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GenerateErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SpecRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "productName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "scene": {
+            "type": "string",
+            "enum": ["Studio", "Lifestyle", "Marble", "Nature"],
+            "default": "Studio"
+          },
+          "aspectRatio": {
+            "type": "string",
+            "enum": ["1:1", "4:5", "16:9"],
+            "default": "1:1"
+          },
+          "extraSceneDetails": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "hasProductImage": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GenerateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["image"],
+        "properties": {
+          "image": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["mimeType", "dataBase64"],
+            "properties": {
+              "mimeType": {
+                "type": "string",
+                "enum": ["image/jpeg", "image/png", "image/webp"]
+              },
+              "dataBase64": {
+                "type": "string"
+              }
+            }
+          },
+          "productName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "scene": {
+            "type": "string",
+            "enum": ["Studio", "Lifestyle", "Marble", "Nature"],
+            "default": "Studio"
+          },
+          "aspectRatio": {
+            "type": "string",
+            "enum": ["1:1", "4:5", "16:9"],
+            "default": "1:1"
+          },
+          "extraSceneDetails": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "SpecResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "tool",
+          "productName",
+          "scene",
+          "aspectRatio",
+          "width",
+          "height",
+          "generationPrompt",
+          "inputRequirements",
+          "generationConfigured",
+          "deepLinkUrl",
+          "note"
+        ],
+        "properties": {
+          "ok": { "type": "boolean", "const": true },
+          "tool": { "type": "string", "const": "create_product_photo_spec" },
+          "productName": { "type": "string" },
+          "scene": { "type": "string", "enum": ["Studio", "Lifestyle", "Marble", "Nature"] },
+          "aspectRatio": { "type": "string", "enum": ["1:1", "4:5", "16:9"] },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "generationPrompt": { "type": "string" },
+          "inputRequirements": {
+            "type": "object",
+            "properties": {
+              "formats": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "maxDimensionPx": { "type": "integer", "const": 1024 }
+            }
+          },
+          "generationConfigured": { "type": "boolean" },
+          "hasProductImage": { "type": "boolean" },
+          "deepLinkUrl": { "type": "string", "format": "uri" },
+          "note": { "type": "string", "const": "Spec only — no image generated." }
+        }
+      },
+      "GenerateSuccessResponse": {
+        "type": "object",
+        "required": ["ok", "mimeType", "imageDataUrl", "spec", "deepLinkUrl"],
+        "properties": {
+          "ok": { "type": "boolean", "const": true },
+          "mimeType": { "type": "string" },
+          "imageDataUrl": { "type": "string" },
+          "spec": { "$ref": "#/components/schemas/SpecResponse" },
+          "deepLinkUrl": { "type": "string", "format": "uri" }
+        }
+      },
+      "GenerateErrorResponse": {
+        "type": "object",
+        "required": ["ok", "error", "spec", "deepLinkUrl"],
+        "properties": {
+          "ok": { "type": "boolean", "const": false },
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string" },
+              "message": { "type": "string" }
+            }
+          },
+          "spec": { "$ref": "#/components/schemas/SpecResponse" },
+          "deepLinkUrl": { "type": "string", "format": "uri" }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["ok", "error"],
+        "properties": {
+          "ok": { "type": "boolean", "const": false },
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string" },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
